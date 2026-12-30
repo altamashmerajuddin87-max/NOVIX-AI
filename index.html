@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#030914">
+<title>NOVIX AI</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at center, #102b48, #030914 70%);
+  color: #dff7ff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  overflow-x: hidden;
+}
+
+header {
+  padding: 25px 15px 5px;
+  letter-spacing: 5px;
+  color: #54dfff;
+  font-size: 27px;
+  font-weight: bold;
+  text-shadow: 0 0 15px #00aaff;
+}
+
+.subtitle {
+  color: #648da9;
+  font-size: 10px;
+  letter-spacing: 4px;
+}
+
+.core-area {
+  height: 340px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.core {
+  width: 205px;
+  height: 205px;
+  border: 2px solid #00cfff;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  box-shadow: 0 0 20px #008cff,
+              inset 0 0 25px #007bff;
+  animation: pulse 3s infinite ease-in-out;
+}
+
+.core::before {
+  content: "";
+  position: absolute;
+  inset: 13px;
+  border: 2px dashed #49dfff;
+  border-radius: 50%;
+  animation: rotate 12s linear infinite;
+}
+
+.core::after {
+  content: "";
+  position: absolute;
+  inset: -13px;
+  border: 1px solid #008cff;
+  border-radius: 50%;
+  animation: rotate 18s linear infinite reverse;
+}
+
+.core span {
+  font-size: 35px;
+  color: #baf5ff;
+  text-shadow: 0 0 20px #00cfff;
+  letter-spacing: 3px;
+}
+
+@keyframes rotate {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  50% { transform: scale(1.06); }
+}
+
+.status {
+  color: #4de5ff;
+  font-size: 12px;
+  letter-spacing: 3px;
+  margin-bottom: 25px;
+}
+
+.panel {
+  margin: 0 20px;
+  padding: 18px;
+  border: 1px solid #07547a;
+  background: rgba(0, 35, 65, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 0 15px #003e65;
+}
+
+#output {
+  min-height: 65px;
+  color: #b7eaff;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.input-area {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+input {
+  min-width: 0;
+  flex: 1;
+  padding: 13px;
+  border: 1px solid #087eaa;
+  border-radius: 8px;
+  background: #061629;
+  color: white;
+  outline: none;
+}
+
+button {
+  background: #087eb8;
+  color: white;
+  border: 1px solid #36cfff;
+  border-radius: 8px;
+  padding: 12px 15px;
+  cursor: pointer;
+}
+
+#mic {
+  margin-top: 22px;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  font-size: 26px;
+  box-shadow: 0 0 20px #008cff;
+}
+
+footer {
+  margin-top: 35px;
+  padding-bottom: 20px;
+  color: #41627a;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+</style>
+</head>
+
+<body>
+
+<header>NOVIX</header>
+<div class="subtitle">PERSONAL ARTIFICIAL INTELLIGENCE</div>
+
+<div class="core-area">
+  <div class="core"><span>NX</span></div>
+</div>
+
+<div class="status" id="status">SYSTEM STANDBY</div>
+
+<div class="panel">
+  <div id="output">
+    NOVIX online. Awaiting your command, sir.
+  </div>
+
+  <div class="input-area">
+    <input id="command" placeholder="Enter your command...">
+    <button onclick="sendCommand()">SEND</button>
+  </div>
+</div>
+
+<button id="mic" onclick="listen()">🎙</button>
+
+<div class="subtitle" style="margin-top:12px">
+  TAP TO COMMUNICATE
+</div>
+
+<footer>NOVIX AI SYSTEM • VERSION 1.0</footer>
+
+<script>
+const statusText = document.getElementById("status");
+const output = document.getElementById("output");
+const input = document.getElementById("command");
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    statusText.innerText = "VOICE NOT SUPPORTED";
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = "en-US";
+  speech.rate = 0.9;
+  speech.pitch = 0.75;
+  speech.volume = 1;
+
+  const voices = speechSynthesis.getVoices();
+  const preferred = voices.find(v =>
+    v.lang.startsWith("en") &&
+    /male|david|mark|daniel/i.test(v.name)
+  );
+
+  if (preferred) speech.voice = preferred;
+
+  speech.onstart = () => statusText.innerText = "NOVIX SPEAKING";
+  speech.onend = () => statusText.innerText = "SYSTEM STANDBY";
+
+  speechSynthesis.speak(speech);
+}
+
+function respond(text) {
+  output.innerText = text;
+  speak(text);
+}
+
+function sendCommand() {
+  const text = input.value.trim().toLowerCase();
+  if (!text) return;
+
+  output.innerText = "You: " + text;
+  input.value = "";
+
+  if (text.includes("hello") || text.includes("hi")) {
+    respond("Hello sir. NOVIX is online and ready.");
+  }
+  else if (text.includes("your name")) {
+    respond("I am NOVIX, your personal artificial intelligence assistant.");
+  }
+  else if (text.includes("time")) {
+    respond("The current time is " +
+      new Date().toLocaleTimeString());
+  }
+  else if (text.includes("date")) {
+    respond("Today's date is " +
+      new Date().toDateString());
+  }
+  else if (text.includes("open youtube")) {
+    respond("Opening YouTube.");
+    window.open("https://www.youtube.com", "_blank");
+  }
+  else if (text.includes("open google")) {
+    respond("Opening Google.");
+    window.open("https://www.google.com", "_blank");
+  }
+  else if (text.includes("how are you")) {
+    respond("All systems are functioning normally, sir.");
+  }
+  else {
+    respond("I have received your command. My advanced intelligence module is not connected yet.");
+  }
+}
+
+function listen() {
+  const Recognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!Recognition) {
+    respond("Voice recognition is not supported by this browser. Please try a supported browser.");
+    return;
+  }
+
+  const recognition = new Recognition();
+  recognition.lang = "en-US";
+  recognition.interimResults = false;
+
+  statusText.innerText = "LISTENING...";
+
+  recognition.onresult = event => {
+    input.value = event.results[0][0].transcript;
+    sendCommand();
+  };
+
+  recognition.onerror = () => {
+    statusText.innerText = "MICROPHONE ERROR";
+  };
+
+  recognition.onend = () => {
+    if (statusText.innerText === "LISTENING...") {
+      statusText.innerText = "SYSTEM STANDBY";
+    }
+  };
+
+  recognition.start();
+}
+
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter") sendCommand();
+});
+
+speechSynthesis.getVoices();
+
+</script>
+</body>
+</html>
