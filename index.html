@@ -187,35 +187,38 @@ footer {
 
 <footer>NOVIX AI SYSTEM • VERSION 1.0</footer>
 
-<script>
+
+<script type="module">
+import { pipeline, env } from
+  "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+
 const statusText = document.getElementById("status");
 const output = document.getElementById("output");
 const input = document.getElementById("command");
 
+let generator = null;
+let aiHistory = [];
+
 function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    statusText.innerText = "VOICE NOT SUPPORTED";
-    return;
-  }
+  if (!("speechSynthesis" in window)) return;
 
   speechSynthesis.cancel();
 
   const speech = new SpeechSynthesisUtterance(text);
   speech.lang = "en-US";
   speech.rate = 0.9;
-  speech.pitch = 0.75;
+  speech.pitch = 0.85;
   speech.volume = 1;
 
-  const voices = speechSynthesis.getVoices();
-  const preferred = voices.find(v =>
-    v.lang.startsWith("en") &&
-    /male|david|mark|daniel/i.test(v.name)
-  );
+  speech.onstart = () => {
+    statusText.innerText = "NOVIX SPEAKING";
+  };
 
-  if (preferred) speech.voice = preferred;
-
-  speech.onstart = () => statusText.innerText = "NOVIX SPEAKING";
-  speech.onend = () => statusText.innerText = "SYSTEM STANDBY";
+  speech.onend = () => {
+    statusText.innerText = generator
+      ? "NOVIX AI ONLINE"
+      : "AI INITIALIZING...";
+  };
 
   speechSynthesis.speak(speech);
 }
@@ -225,62 +228,189 @@ function respond(text) {
   speak(text);
 }
 
-function sendCommand() {
-  const text = input.value.trim().toLowerCase();
-  if (!text) return;
+// Load NOVIX's local AI brain
+async function loadAI() {
+  try {
+    statusText.innerText = "INITIALIZING AI BRAIN...";
 
-  output.innerText = "You: " + text;
-  input.value = "";
+    env.backends.onnx.wasm.numThreads = 1;
 
-  if (text.includes("hello") || text.includes("hi")) {
-    respond("Hello sir. NOVIX is online and ready.");
-  }
-  else if (text.includes("your name")) {
-    respond("I am NOVIX, your personal artificial intelligence assistant.");
-  }
-  else if (text.includes("time")) {
-    respond("The current time is " +
-      new Date().toLocaleTimeString());
-  }
-  else if (text.includes("date")) {
-    respond("Today's date is " +
-      new Date().toDateString());
-  }
-  else if (text.includes("open youtube")) {
-    respond("Opening YouTube.");
-    window.open("https://www.youtube.com", "_blank");
-  }
-  else if (text.includes("open google")) {
-    respond("Opening Google.");
-    window.open("https://www.google.com", "_blank");
-  }
-  else if (text.includes("how are you")) {
-    respond("All systems are functioning normally, sir.");
-  }
-  else {
-    respond("I have received your command. My advanced intelligence module is not connected yet.");
+    generator = await pipeline(
+      "text-generation",
+      "HuggingFaceTB/SmolLM2-360M-Instruct",
+      {
+        device: "wasm",
+        dtype: "q4",
+        progress_callback: (data) => {
+          if (data.status === "progress") {
+            statusText.innerText =
+              "DOWNLOADING AI: " +
+              Math.round(data.progress || 0) + "%";
+          }
+        }
+      }
+    );
+
+    aiHistory = [
+      {
+        role: "system",
+        content:
+          "You are NOVIX, a personal AI assistant. " +
+          "Speak English in a calm, intelligent, professional " +
+          "and respectful manner. Address the user as Sir " +
+          "when appropriate. Answer general knowledge questions " +
+          "clearly and accurately. Explain concepts in simple " +
+          "English when useful. If you do not know an answer, " +
+          "admit it. Never invent facts or claim internet access " +
+          "or device control that you do not have. " +
+          "Keep answers concise but complete."
+      }
+    ];
+
+    statusText.innerText = "NOVIX AI ONLINE";
+
+    output.innerText =
+      "AI brain connected. NOVIX is ready for your commands, sir.";
+
+  } catch (error) {
+    console.error(error);
+    generator = null;
+    statusText.innerText = "AI INITIALIZATION FAILED";
+    output.innerText =
+      "NOVIX's AI brain could not load. Please refresh and try again.";
   }
 }
 
+// Ask the local AI model
+async function askAI(question) {
+  if (!generator) {
+    respond("My AI brain is still initializing, sir. Please wait.");
+    return;
+  }
+
+  statusText.innerText = "NOVIX THINKING...";
+
+  aiHistory.push({
+    role: "user",
+    content: question
+  });
+
+  try {
+    const result = await generator(aiHistory, {
+      max_new_tokens: 180,
+      do_sample: true,
+      temperature: 0.4,
+      repetition_penalty: 1.1
+    });
+
+    const generated = result[0].generated_text;
+
+    const answer = Array.isArray(generated)
+      ? generated[generated.length - 1].content
+      : generated;
+
+    if (!answer || typeof answer !== "string") {
+      throw new Error("Empty AI response");
+    }
+
+    aiHistory.push({
+      role: "assistant",
+      content: answer
+    });
+
+    if (aiHistory.length > 9) {
+      aiHistory = [
+        aiHistory[0],
+        ...aiHistory.slice(-8)
+      ];
+    }
+
+    respond(answer);
+
+  } catch (error) {
+    console.error(error);
+
+    aiHistory.pop();
+
+    respond("I encountered a problem generating that answer, sir.");
+  }
+}
+
+// Process commands and general questions
+async function sendCommand() {
+  const originalText = input.value.trim();
+  const text = originalText.toLowerCase();
+
+  if (!originalText) return;
+
+  input.value = "";
+
+  // Keep existing commands
+  if (text.includes("open youtube")) {
+    respond("Opening YouTube, sir.");
+    window.open("https://www.youtube.com", "_blank");
+    return;
+  }
+
+  if (text.includes("open google")) {
+    respond("Opening Google, sir.");
+    window.open("https://www.google.com", "_blank");
+    return;
+  }
+
+  if (text.includes("time")) {
+    respond("The current time is " +
+      new Date().toLocaleTimeString());
+    return;
+  }
+
+  if (text.includes("date")) {
+    respond("Today's date is " +
+      new Date().toDateString());
+    return;
+  }
+
+  if (text.includes("your name")) {
+    respond("I am NOVIX, your personal AI assistant, sir.");
+    return;
+  }
+
+  if (text === "hello" || text === "hi" ||
+      text.includes("good morning")) {
+    if (!generator) {
+      respond("Good morning, sir. My AI brain is initializing.");
+    } else {
+      await askAI(originalText);
+    }
+    return;
+  }
+
+  // All other questions go to the AI brain
+  await askAI(originalText);
+}
+
+// Voice recognition
 function listen() {
   const Recognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
   if (!Recognition) {
-    respond("Voice recognition is not supported by this browser. Please try a supported browser.");
+    respond("Voice recognition is not supported by this browser.");
     return;
   }
 
   const recognition = new Recognition();
+
   recognition.lang = "en-US";
   recognition.interimResults = false;
+  recognition.continuous = false;
 
   statusText.innerText = "LISTENING...";
 
-  recognition.onresult = event => {
+  recognition.onresult = async (event) => {
     input.value = event.results[0][0].transcript;
-    sendCommand();
+    await sendCommand();
   };
 
   recognition.onerror = () => {
@@ -289,19 +419,34 @@ function listen() {
 
   recognition.onend = () => {
     if (statusText.innerText === "LISTENING...") {
-      statusText.innerText = "SYSTEM STANDBY";
+      statusText.innerText = generator
+        ? "NOVIX AI ONLINE"
+        : "AI INITIALIZING...";
     }
   };
 
-  recognition.start();
+  try {
+    recognition.start();
+  } catch (error) {
+    statusText.innerText = "MICROPHONE BUSY";
+  }
 }
 
-input.addEventListener("keydown", event => {
+// Connect buttons
+document.querySelector(".input-area button")
+  .addEventListener("click", sendCommand);
+
+document.getElementById("mic")
+  .addEventListener("click", listen);
+
+input.addEventListener("keydown", (event) => {
   if (event.key === "Enter") sendCommand();
 });
 
-speechSynthesis.getVoices();
+// Start the AI
+loadAI();
 
 </script>
+
 </body>
 </html>
