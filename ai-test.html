@@ -84,6 +84,12 @@ small {
   color: #668b9c;
   margin-top: 18px;
 }
+  #mic {
+  font-size: 20px;
+  padding: 10px 14px;
+  background: #064c70;
+  border: 1px solid #00cfff;
+  }
 </style>
 </head>
 <body>
@@ -102,6 +108,7 @@ small {
 
 <div class="controls">
   <input id="prompt" placeholder="Ask NOVIX anything..." />
+  <button id="mic" type="button">🎙️</button>
   <button id="send" disabled>SEND</button>
 </div>
 
@@ -116,6 +123,69 @@ const progress = document.getElementById("progress");
 const chat = document.getElementById("chat");
 const input = document.getElementById("prompt");
 const send = document.getElementById("send");
+const mic = document.getElementById("mic");
+
+function speakNOVIX(text) {
+  if (!("speechSynthesis" in window)) {
+    status.textContent = "Speech output is unavailable.";
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = "en-US";
+  speech.rate = 0.9;
+  speech.pitch = 0.85;
+  speech.volume = 1;
+
+  window.speechSynthesis.speak(speech);
+}
+
+const SpeechRecognition =
+  window.SpeechRecognition ||
+  window.webkitSpeechRecognition;
+
+let recognition = null;
+
+if (SpeechRecognition) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    status.textContent = "NOVIX IS LISTENING...";
+  };
+
+  recognition.onresult = (event) => {
+    input.value = event.results[0][0].transcript;
+    askNOVIX();
+  };
+
+  recognition.onerror = () => {
+    status.textContent = "Voice recognition failed. Try again.";
+  };
+
+  recognition.onend = () => {
+    if (generator) {
+      status.textContent = "NOVIX AI ONLINE · READY";
+    }
+  };
+}
+
+mic.addEventListener("click", () => {
+  if (!recognition) {
+    status.textContent = "Voice recognition is not supported.";
+    return;
+  }
+
+  try {
+    recognition.start();
+  } catch (error) {
+    status.textContent = "Microphone is already active. Try again.";
+  }
+});
 
 let generator;
 let history = [];
@@ -223,6 +293,7 @@ async function askNOVIX() {
     }
 
     addMessage(answer, "bot");
+    speakNOVIX(answer);
     status.textContent = "NOVIX AI ONLINE · READY";
 
   } catch (error) {
@@ -233,6 +304,7 @@ async function askNOVIX() {
   }
 
   send.disabled = false;
+  mic.disabled = false;
   input.focus();
 }
 
